@@ -19,7 +19,6 @@ import random
 import sqlite3
 from datetime import date, timedelta
 
-from .security import hash_password
 
 SEED = 20261031
 START = date(2024, 11, 1)
@@ -78,12 +77,15 @@ def _noise(rng: random.Random, sigma: float) -> float:
     return math.exp(rng.gauss(0, sigma))
 
 
-def seed(conn: sqlite3.Connection) -> None:
+def seed(conn: sqlite3.Connection, hasher=None) -> None:
+    """Fill an empty database. `hasher` turns the demo password into a stored hash."""
+    if hasher is None:
+        from .security import hash_password as hasher  # not available in the browser demo
     rng = random.Random(SEED)
     cur = conn.cursor()
 
     for email, name, role in DEMO_USERS:
-        cur.execute("INSERT INTO users (email, name, role, password_hash) VALUES (?, ?, ?, ?)", (email, name, role, hash_password(DEMO_PASSWORD)))
+        cur.execute("INSERT INTO users (email, name, role, password_hash) VALUES (?, ?, ?, ?)", (email, name, role, hasher(DEMO_PASSWORD)))
 
     wc_id, wc_bias = {}, {}
     for code, name, labor, true_burden, bottleneck, overhead, bias in WORK_CENTERS:

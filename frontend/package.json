@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "test": "vitest run"
+    "test": "vitest run",
+    "build:static": "tsc --noEmit && vite build --mode static --outDir dist-static",
+    "preview:static": "vite preview --outDir dist-static"
   },
   "dependencies": {
     "react": "^18.3.1",

@@ -35,27 +35,33 @@ export function clearSession() {
   }
 }
 
-export async function api<T>(path: string, body?: unknown): Promise<T> {
+/** True in the no-server build, where the backend runs inside the page. */
+export const STATIC = import.meta.env.VITE_STATIC === "1";
+
+/** In the no-server build: load Python into the page. Resolves when it is ready. */
+export const startBackend = () => import("./pyBackend").then((m) => m.ready());
+
+async function send(path: string, body?: unknown): Promise<{ status: number; data: unknown }> {
+  const method = body === undefined ? "GET" : "POST";
+  if (STATIC) return (await import("./pyBackend")).call(method, path, body, token);
   const res = await fetch(`/api${path}`, {
-    method: body === undefined ? "GET" : "POST",
+    method,
     headers: { ...(body === undefined ? {} : { "Content-Type": "application/json" }), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  if (res.status === 401 && !path.startsWith("/auth/")) {
+  return { status: res.status, data: await res.json().catch(() => null) };
+}
+
+export async function api<T>(path: string, body?: unknown): Promise<T> {
+  const { status, data } = await send(path, body);
+  if (status === 401 && !path.startsWith("/auth/")) {
     window.dispatchEvent(new Event("shoploop:signed-out"));
   }
-  if (!res.ok) {
-    let message = `Request failed (${res.status}).`;
-    try {
-      const data = await res.json();
-      if (typeof data.detail === "string") message = data.detail;
-      else if (Array.isArray(data.detail)) message = "Check the numbers in the form: " + data.detail.map((d: { loc: string[]; msg: string }) => `${d.loc.slice(1).join(" ")} ${d.msg}`).join("; ");
-    } catch {
-      /* keep the generic message */
-    }
-    throw new Error(message);
+  if (status >= 400) {
+    const detail = (data as { detail?: unknown } | null)?.detail;
+    throw new Error(typeof detail === "string" ? detail : `Request failed (${status}).`);
   }
-  return res.json();
+  return data as T;
 }
 
 /** Load a GET endpoint. `reload` fetches it again. */

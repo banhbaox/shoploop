@@ -11,3 +11,4 @@ frontend/dist/
 # Local
 .env
 .claude/
+frontend/dist-static/

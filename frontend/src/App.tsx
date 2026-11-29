@@ -84,7 +84,7 @@ function Shell({ user, onSignOut }: { user: User; onSignOut: () => void }) {
 }
 
 function SignIn({ onSignIn }: { onSignIn: (u: User) => void }) {
-  const health = useApi<{ demo: boolean }>("/health");
+  const health = useApi<{ demo: boolean; static?: boolean }>("/health");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -108,23 +108,24 @@ function SignIn({ onSignIn }: { onSignIn: (u: User) => void }) {
       <div className="card login-card">
         <div className="brand" style={{ padding: 0 }}><Mark />ShopLoop</div>
         <div>
-          <h1>Sign in</h1>
+          <h1>{health.data?.static ? "Try the demo" : "Sign in"}</h1>
           <p className="muted">Quote-to-margin analysis for a job shop.</p>
         </div>
         {error && <p className="error">{error}</p>}
-        <form onSubmit={submit}>
+        {!health.data?.static && <form onSubmit={submit}>
           <div className="field"><label htmlFor="email">Email</label><input id="email" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} /></div>
           <div className="field"><label htmlFor="password">Password</label><input id="password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></div>
           <button className="btn primary" disabled={busy}>Sign in</button>
-        </form>
+        </form>}
         {health.data?.demo && (
           <>
-            <div className="divider">or try the demo</div>
+            {!health.data.static && <div className="divider">or try the demo</div>}
             <div className="demo-btns">
               <button className="btn" disabled={busy} onClick={() => finish("/auth/demo", { role: "estimator" })}>Enter as estimator</button>
               <button className="btn" disabled={busy} onClick={() => finish("/auth/demo", { role: "manager" })}>Enter as manager</button>
             </div>
             <p className="muted" style={{ fontSize: 12 }}>Estimators price quotes and send them for approval. Managers approve or reject them. All data is made up.</p>
+            {health.data.static && <p className="muted" style={{ fontSize: 12 }}>This live demo runs entirely in your browser, Python included. Anything you change resets when you reload the page.</p>}
           </>
         )}
       </div>
