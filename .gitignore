@@ -1,0 +1,13 @@
+# Python
+backend/.venv/
+backend/data/
+__pycache__/
+.pytest_cache/
+
+# Node
+node_modules/
+frontend/dist/
+
+# Local
+.env
+.claude/
