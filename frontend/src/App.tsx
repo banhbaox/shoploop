@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { api, clearSession, loadSession, saveSession, useApi, type User } from "./api";
+import { api, clearSession, loadSession, saveSession, STATIC, useApi, type User } from "./api";
 import { Customers, DataChecks, Estimates, Families, Jobs, Overview } from "./Analysis";
 import { Approvals, Pricing } from "./Quoting";
 
@@ -38,11 +38,28 @@ export default function App() {
     window.addEventListener("shoploop:signed-out", out);
     return () => window.removeEventListener("shoploop:signed-out", out);
   }, []);
-  if (!user) return <SignIn onSignIn={setUser} />;
-  return <Shell user={user} onSignOut={() => { clearSession(); setUser(null); }} />;
+  // The live demo opens straight into the app. There is no login form to get wrong:
+  // it starts as the estimator, and a button in the sidebar switches roles.
+  const enterDemo = async (role: User["role"]) => {
+    const r = await api<{ token: string; user: User }>("/auth/demo", { role });
+    saveSession(r.token, r.user);
+    setUser(r.user);
+  };
+  useEffect(() => {
+    if (STATIC && !user) enterDemo("estimator");
+  }, [user]);
+
+  if (!user) return STATIC ? null : <SignIn onSignIn={setUser} />;
+  const other = user.role === "estimator" ? "manager" : "estimator";
+  return (
+    <Shell
+      user={user}
+      action={STATIC ? { label: `Switch to ${other}`, run: () => enterDemo(other) } : { label: "Sign out", run: () => { clearSession(); setUser(null); } }}
+    />
+  );
 }
 
-function Shell({ user, onSignOut }: { user: User; onSignOut: () => void }) {
+function Shell({ user, action }: { user: User; action: { label: string; run: () => void } }) {
   const route = useRoute();
   const approvals = useApi<{ approval: string }[]>("/approvals");
   const waiting = approvals.data?.filter((a) => a.approval === "requested").length ?? 0;
@@ -74,7 +91,7 @@ function Shell({ user, onSignOut }: { user: User; onSignOut: () => void }) {
           <div className="synthetic">Demo data. Every customer, part and number here is made up.</div>
           <div className="user">
             <div><b>{user.name}</b><span>{user.role}</span></div>
-            <button className="btn small" onClick={onSignOut}>Sign out</button>
+            <button className="btn small" onClick={action.run}>{action.label}</button>
           </div>
         </div>
       </aside>
